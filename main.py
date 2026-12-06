@@ -15,6 +15,7 @@ import struct
 import sys
 
 MAX_BYTES = 1_048_576
+MIN_BYTES = 1
 EXPECTED_SIZE = (1024, 1024)
 
 
@@ -31,6 +32,31 @@ def read_png_size(path):
     return width, height
 
 
+def validate_entry(path):
+    """Check the finished file against the competition gate.
+
+    Returns a list of error strings (empty when the file passes):
+    valid PNG signature, exactly 1024x1024 pixels, at most 1 MiB.
+    """
+    errors = []
+    size = os.path.getsize(path)
+    if size < MIN_BYTES:
+        errors.append("file is empty")
+        return errors
+    try:
+        width, height = read_png_size(path)
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return errors
+    if (width, height) != EXPECTED_SIZE:
+        errors.append(
+            "dimensions are %dx%d, expected 1024x1024" % (width, height)
+        )
+    if size > MAX_BYTES:
+        errors.append("file is %d bytes, over the 1 MiB limit" % size)
+    return errors
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     source = os.path.join(here, "entry.png")
@@ -40,20 +66,12 @@ def main():
 
     shutil.copyfile(source, dest)
 
-    size = os.path.getsize(dest)
-    width, height = read_png_size(dest)
-
-    errors = []
-    if (width, height) != EXPECTED_SIZE:
-        errors.append(
-            "dimensions are %dx%d, expected 1024x1024" % (width, height)
-        )
-    if size > MAX_BYTES:
-        errors.append("file is %d bytes, over the 1 MiB limit" % size)
+    errors = validate_entry(dest)
     if errors:
         print("GATE FAILED: " + "; ".join(errors), file=sys.stderr)
         return 1
 
+    size = os.path.getsize(dest)
     print("OK: entry.png is a valid PNG, 1024x1024, %d bytes" % size)
     return 0
 
